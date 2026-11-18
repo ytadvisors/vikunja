@@ -19,6 +19,15 @@
 				<input v-model="q" type="search" placeholder="Search name, type, maker or address" aria-label="Search devices">
 				<select v-model="stateFilter" aria-label="Filter by state"><option value="">All devices</option><option value="connected">Online</option><option value="not connected">Offline</option><option value="paused">Paused</option></select>
 			</div>
+			<HubMap
+				:computers="fleet"
+				:network-count="others.length"
+				:hub-name="(view as any).system?.name || 'Hub'"
+				:hub-address="net?.network"
+				@open="id => { sel = id }"
+				@network="scrollToNetwork"
+				@connect="tab = 'enroll'"
+			/>
 			<h2 class="sec"><span class="sec-i" style="--c:#0f7b6c">▣</span>Fleet computers <span class="badge">{{ fleet.length }}</span><small>Paired with the hub: they take work, run local models and report back. You moderate them.</small></h2>
 			<table class="ntable">
 				<thead><tr><th>Computer</th><th>Status</th><th>Last 24 hours</th><th>Hardware</th><th>Model</th><th>Address</th><th>Work done</th><th>Last job</th><th class="r">Moderate</th></tr></thead>
@@ -44,7 +53,7 @@
 			<p v-if="!fleet.length" class="empty">No computer is paired yet. Add one from Enrollment.</p>
 			<p v-for="(v, k) in asked" :key="k" :class="['modmsg', v.error ? 'bad' : '']">{{ k }}: <template v-if="v.error">{{ v.error }}</template><template v-else>{{ v.action }} recorded on <RouterLink :to="{name: 'task.detail', params: {id: v.task}}">#{{ v.task }}</RouterLink>; the hub acts on it within seconds (only the owner's moderation is carried out).</template></p>
 
-			<h2 class="sec mt"><span class="sec-i" style="--c:#2383e2">⌂</span>Network devices <span class="badge">{{ others.length }}</span><small>Everything else the hub sees on your network. Watched read only: it is never logged in to or changed.</small></h2>
+			<h2 id="network-devices" class="sec mt"><span class="sec-i" style="--c:#2383e2">⌂</span>Network devices <span class="badge">{{ others.length }}</span><small>Everything else the hub sees on your network. Watched read only: it is never logged in to or changed.</small></h2>
 			<p v-if="net" class="scan">Network {{ net.network }} · {{ net.online }} of {{ net.devices.length }} devices online · {{ net.with_risks }} with something to check · last scanned {{ ago(net.scanned_at) }} (every 10 minutes, read only)</p>
 			<p v-else class="notice">The network monitor has not reported yet.</p>
 			<table class="ntable">
@@ -154,6 +163,7 @@
 import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import StatusStrip from '@/components/fleet/StatusStrip.vue'
+import HubMap from '@/components/fleet/HubMap.vue'
 import {CONSOLE_URL, ago, escapeHtml, fleetView, onFleetChange, stationProjects, vkPost, vkPut, type FleetView} from '@/fleet/api'
 import {useTitle} from '@/composables/useTitle'
 
@@ -205,6 +215,7 @@ async function ask(action: 'pause' | 'resume' | 'remove', name: string) {
 		asked[name] = {action, error: 'could not record it: ' + (e?.message || e)}
 	}
 }
+const scrollToNetwork = () => document.getElementById('network-devices')?.scrollIntoView({behavior: 'smooth', block: 'start'})
 const presenceOf = (ip?: string) => (ip && (view.value as any)?.presence?.[ip]) || ''
 const selNet = computed<any>(() => (net.value?.devices || []).find((d: any) => d.ip === sel.value) || null)
 const selDevice = computed(() => all.value.find(c => c.address === sel.value || c.name === sel.value) || null)
