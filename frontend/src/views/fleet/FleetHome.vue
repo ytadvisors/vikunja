@@ -23,7 +23,7 @@
 				</div>
 				<div class="ask-foot">
 					<span>Working with your computers</span>
-					<span v-for="c in view?.computers || []" :key="c.name" class="station" :title="`${c.chip} · ${c.memory_gb} GB · ${c.model}`"><i :class="c.state === 'connected' ? 'on' : 'off'" />{{ c.name }}</span>
+					<RouterLink v-for="c in view?.computers || []" :key="c.name" class="station" :to="deviceLink(c)" :title="`${c.chip} · ${c.memory_gb} GB · ${c.model}`"><i :class="c.state === 'connected' ? 'on' : 'off'" />{{ c.name }}</RouterLink>
 					<span v-if="view && !view.computers.length" class="muted">none paired yet</span>
 					<span v-if="!view" class="muted">hub not reachable</span>
 				</div>
@@ -41,12 +41,12 @@
 			<div class="list">
 				<h3><RouterLink :to="{name: 'fleet.devices'}">Computers</RouterLink><span class="badge">{{ view?.computers.length ?? 0 }}</span></h3>
 				<div v-if="view && !view.computers.length" class="empty">No computer has joined yet.</div>
-				<a v-for="c in view?.computers || []" :key="c.name" class="li" href="#computers" :title="`${c.chip} · ${c.memory_gb} GB · ${c.model}`">
+				<RouterLink v-for="c in view?.computers || []" :key="c.name" class="li" :to="deviceLink(c)" :title="`${c.chip} · ${c.memory_gb} GB · ${c.model}`">
 					<span class="li-icon" :class="c.state === 'connected' ? 'on' : 'off'">▣</span>
 					<span class="li-name">{{ c.name }}</span>
 					<span class="li-meta">{{ c.model || '' }}</span>
 					<span class="chev">›</span>
-				</a>
+				</RouterLink>
 			</div>
 			<div class="list">
 				<h3>Missions<span class="badge">{{ missions.length }}</span></h3>
@@ -113,7 +113,7 @@
 			<table class="ntable">
 				<thead><tr><th>Name</th><th>Status</th><th>Chip</th><th>Memory</th><th>Local model</th><th>Jobs</th><th>Last job</th></tr></thead>
 				<tbody>
-					<tr v-for="c in view?.computers || []" :key="c.name">
+					<tr v-for="c in view?.computers || []" :key="c.name" class="link-row" @click="router.push(deviceLink(c))">
 						<td class="name">{{ c.name }}</td>
 						<td><span :class="['pill', c.state === 'connected' ? 'ok' : 'warn']"><i />{{ c.state }}</span></td>
 						<td>{{ c.chip || '?' }}</td><td>{{ c.memory_gb ?? '?' }} GB</td><td>{{ c.model || '–' }}</td><td>{{ c.jobs }}</td><td class="muted">{{ ago(c.last_job) }}</td>
@@ -129,6 +129,8 @@ import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
 import {ago, fleetView, giveTask, isMission, listTasks, onFleetChange, stationProjects, vkGet, type FleetView} from '@/fleet/api'
 import {useTitle} from '@/composables/useTitle'
+// A computer opens its own details: Devices with that computer's panel open (Yomi 2026-11-18)
+const deviceLink = (c: any) => ({name: 'fleet.devices', query: {device: c.address || c.name}})
 
 useTitle('Fleet')
 

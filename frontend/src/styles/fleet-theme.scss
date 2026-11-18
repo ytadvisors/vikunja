@@ -909,3 +909,6 @@ body { font-size: 15px; line-height: 1.5; }
 .app-content .task-view .columns.details > .column > .is-flex.is-justify-content-space-between > .remove { margin-left: auto; padding-right: 0 !important; }
 // Devices > Enrollment: room above "Waiting for approval" (Yomi 2026-11-18)
 .fleet-page h2.mt, .fleet-page .mt { margin-top: 24px !important; }
+.fleet-home .link-row { cursor: pointer; }
+.fleet-home a.station { text-decoration: none; color: var(--text); }
+.fleet-home a.station:hover { border-color: #2383e2; color: #2383e2; }

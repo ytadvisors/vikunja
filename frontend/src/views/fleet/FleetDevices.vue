@@ -151,7 +151,8 @@
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, reactive, ref} from 'vue'
+import {computed, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
+import {useRoute} from 'vue-router'
 import StatusStrip from '@/components/fleet/StatusStrip.vue'
 import {CONSOLE_URL, ago, escapeHtml, fleetView, onFleetChange, stationProjects, vkPost, vkPut, type FleetView} from '@/fleet/api'
 import {useTitle} from '@/composables/useTitle'
@@ -218,6 +219,14 @@ async function refresh() {
 	view.value = await fleetView()
 }
 let stop = () => {}
+// Opened from a computer link (?device=address or name): show that computer's details panel straight away
+const route = useRoute()
+watch(() => route.query.device, v => {
+	if (v) {
+		sel.value = String(v)
+		tab.value = 'devices'
+	}
+}, {immediate: true})
 onMounted(() => {
 	refresh()
 	stop = onFleetChange(refresh)
