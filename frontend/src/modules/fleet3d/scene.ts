@@ -2,18 +2,21 @@
 // moves. Labels are drawn locally on 2D canvases: no remote font, texture, model or CDN script.
 // The canvas is aria-hidden; the flat 2D page stays the accessibility tree (keyboard.ts maps keys).
 import {
-	BoxGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion,
+	BoxGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PerspectiveCamera,
 	Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import type {FaceDef, FaceId, Fleet3DEvent} from './bridge'
 import type {Quat} from './cubeNav'
-import {FACE_ORIENTATION, slerp} from './cubeNav'
+import type {Spring} from './cubeNav'
+import {FACE_ORIENTATION, slerp, stepSpring} from './cubeNav'
 import {pickFace} from './picking'
-import {dragRotate, easeOutCubic, nearestFace} from './snap'
+import {dragRotate, nearestFace} from './snap'
 
 // three's BoxGeometry material order: +x, -x, +y, -y, +z, -z (matches FACE_NORMALS in cubeNav).
 const MATERIAL_ORDER: FaceId[] = ['fleet', 'devices', 'models', 'missions', 'work', 'projects']
-const SNAP_MS = 320
+// Spring settle threshold and the largest step fed to it (a stalled tab must not explode the spring).
+const SNAP_EPS = 1e-3
+const MAX_DT_S = 0.05
 const CLICK_SLOP_PX = 4
 
 function labelTexture(face: FaceDef): CanvasTexture {
@@ -46,6 +49,9 @@ export interface CubeSceneOptions {
 	onEvent: (e: Fleet3DEvent) => void
 	// Called after each drawn frame, for the guards' frame-time check.
 	onFrame?: (frameMs: number) => void
+	// Called at the start of each drawn frame with the rAF time; return true to keep drawing
+	// (e.g. the flow field is alive). Without it the scene draws only while something moves.
+	onTick?: (nowMs: number) => boolean
 }
 
 // A drawable layer added to the cube scene (e.g. jerome-gemini's flowLayer.ts).
@@ -65,7 +71,7 @@ export interface CubeScene {
 }
 
 export function createCubeScene(opts: CubeSceneOptions): CubeScene {
-	const {canvas, faces, onEvent, onFrame} = opts
+	const {canvas, faces, onEvent, onFrame, onTick} = opts
 	canvas.setAttribute('aria-hidden', 'true')
 	const renderer = new WebGLRenderer({canvas, antialias: true, alpha: true})
 	renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
@@ -86,20 +92,24 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 
 	let q: Quat = FACE_ORIENTATION.work
 	let focused: FaceId = 'work'
-	let anim: {from: Quat, to: Quat, start: number} | null = null
+	let anim: {from: Quat, to: Quat, s: Spring, last: number} | null = null
 	let frameQueued = false
 	let disposed = false
 
-	const apply = () => cube.quaternion.copy(new Quaternion(q[0], q[1], q[2], q[3]))
+	const apply = () => cube.quaternion.set(q[0], q[1], q[2], q[3])
 
 	function draw(now: number) {
 		frameQueued = false
 		if (disposed) return
 		const t0 = performance.now()
+		const keepAlive = onTick?.(now) ?? false
 		if (anim) {
-			const t = (now - anim.start) / SNAP_MS
-			q = slerp(anim.from, anim.to, easeOutCubic(t))
-			if (t >= 1) {
+			// Springy snap (zeta 0.65): slerp is not clamped, so x > 1 overshoots past the face and back.
+			const dt = Math.min(MAX_DT_S, Math.max(0, (now - anim.last) / 1000))
+			anim.last = now
+			anim.s = stepSpring(anim.s, 1, dt)
+			q = slerp(anim.from, anim.to, anim.s.x)
+			if (Math.abs(anim.s.x - 1) < SNAP_EPS && Math.abs(anim.s.v) < SNAP_EPS) {
 				q = anim.to
 				anim = null
 			}
@@ -108,7 +118,7 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 		for (const l of layers) l.update()
 		renderer.render(scene, camera)
 		onFrame?.(performance.now() - t0)
-		if (anim) requestFrame()
+		if (anim || keepAlive) requestFrame()
 	}
 
 	function requestFrame() {
@@ -120,7 +130,7 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 	function snapTo(face: FaceId) {
 		const def = byId.get(face)
 		if (!def || !def.enabled) return
-		anim = {from: q, to: FACE_ORIENTATION[face], start: performance.now()}
+		anim = {from: q, to: FACE_ORIENTATION[face], s: {x: 0, v: 0}, last: performance.now()}
 		if (focused !== face) {
 			focused = face
 			onEvent({type: 'face-focus', face})

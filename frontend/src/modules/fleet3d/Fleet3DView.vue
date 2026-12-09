@@ -46,6 +46,7 @@ import {back, createDepth, current, setFace} from './depth'
 import {createBoard, undo} from './dragDrop'
 import {fixtureCards, fixtureFlow} from './fixtures'
 import {createCubeFlowBridge} from './flowField'
+import {createFlowLayer} from './flowLayer'
 import {createRuntimeGuards} from './guards'
 import type {RuntimeGuardController} from './guards'
 import {keyToEvent} from './keyboard'
@@ -136,7 +137,13 @@ onMounted(() => {
 			faces: faces.value,
 			onEvent: handle,
 			onFrame: ms => guards?.recordFrame(ms),
+			// Drive the flow field clock and keep drawing while the guards allow it (idle pause, hidden, reduced motion).
+			onTick: now => {
+				bridge.setTimeMs(now)
+				return guards?.shouldRenderFrame(now, bridge.snapshot().impulses.length > 0) ?? false
+			},
 		})
+		scene.addLayer(s => createFlowLayer(s, bridge))
 	} catch {
 		// No WebGL: fall back to the 2D page.
 		bridge.degrade('flat', 'context-lost')
