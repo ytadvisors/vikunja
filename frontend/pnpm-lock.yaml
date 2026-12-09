@@ -265,9 +265,6 @@ importers:
       '@tiptap/vue-3':
         specifier: 3.31.3
         version: 3.31.3(@floating-ui/dom@1.8.0)(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)(vue@3.5.42(typescript@6.0.3))
-      '@types/three':
-        specifier: ^0.187.0
-        version: 0.187.0
       '@vueuse/core':
         specifier: 14.4.0
         version: 14.4.0(vue@3.5.42(typescript@6.0.3))
@@ -395,6 +392,9 @@ importers:
       '@types/sortablejs':
         specifier: 1.15.9
         version: 1.15.9
+      '@types/three':
+        specifier: 0.187.0
+        version: 0.187.0
       '@types/ws':
         specifier: 8.18.1
         version: 8.18.1
