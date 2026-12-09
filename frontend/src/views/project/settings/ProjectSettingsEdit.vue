@@ -21,6 +21,10 @@
 				type="text"
 				@keyup.enter="save"
 			/>
+			<ProjectTypeSelector
+				v-model="project.project_type"
+				:disabled="isLoading"
+			/>
 			<FormField :label="$t('project.parent')">
 				<ProjectSearch
 					:model-value="parentProject"
@@ -58,6 +62,25 @@
 					</FormField>
 				</div>
 			</div>
+			<div
+				v-if="project.id > 0"
+				class="mbs-4"
+			>
+				<div class="is-flex is-justify-content-space-between is-align-items-center mbe-2">
+					<strong>Team association</strong>
+					<RouterLink
+						:to="{ name: 'project.settings.share', params: { projectId: project.id } }"
+						class="button is-small is-light"
+						data-test="open-project-share"
+					>
+						Manage sharing
+					</RouterLink>
+				</div>
+				<TeamSharing
+					:project-id="project.id"
+					:user-is-admin="project.max_permission === PERMISSIONS.ADMIN"
+				/>
+			</div>
 		</template>
 	</CreateEdit>
 </template>
@@ -71,6 +94,8 @@ import ColorPicker from '@/components/input/ColorPicker.vue'
 import CreateEdit from '@/components/misc/CreateEdit.vue'
 import FormField from '@/components/input/FormField.vue'
 import ProjectSearch from '@/components/tasks/partials/ProjectSearch.vue'
+import ProjectTypeSelector from '@/components/project/ProjectTypeSelector.vue'
+import TeamSharing from '@/components/sharing/TeamSharing.vue'
 import ErrorMessage from '@/components/misc/Error.vue'
 
 import type {ProjectResponse} from '@/client/queries/projects'

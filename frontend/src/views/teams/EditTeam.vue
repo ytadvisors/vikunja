@@ -129,6 +129,11 @@
 			</div>
 		</Card>
 
+		<TeamSharedProjects
+			v-if="team"
+			:team-id="teamId"
+			:team-name="team.name"
+		/>
 
 		<!-- Leave team modal -->
 		<Modal
@@ -200,6 +205,7 @@ import Multiselect from '@/components/input/Multiselect.vue'
 import User from '@/components/misc/User.vue'
 import ProjectAccessCleanupList from '@/components/sharing/ProjectAccessCleanupList.vue'
 import EditTeamForm from '@/components/teams/EditTeamForm.vue'
+import TeamSharedProjects from '@/components/teams/TeamSharedProjects.vue'
 import {getDisplayName} from '@/helpers/user'
 import {useUpdateTeamMutation, useDeleteTeamMutation, useAddTeamMemberMutation, useRemoveTeamMemberMutation, useLeaveTeamMutation, useToggleTeamMemberAdminMutation} from '@/client/queries/teams'
 import {useTeam} from '@/composables/useTeams'

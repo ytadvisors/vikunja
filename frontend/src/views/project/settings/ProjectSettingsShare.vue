@@ -3,6 +3,9 @@
 		:title="$t('project.share.header')"
 		:has-primary-action="false"
 	>
+		<p class="help mbe-4">
+			Share this project with individual users or teams (Read, Read &amp; Write, or Admin). Project Admin permission is required to change sharing.
+		</p>
 		<template v-if="project">
 			<UserSharing
 				:project-id="project.id"

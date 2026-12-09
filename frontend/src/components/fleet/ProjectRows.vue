@@ -4,6 +4,7 @@
 			<thead>
 				<tr>
 					<th>Project</th>
+					<th>Type</th>
 					<th>Description</th>
 					<th>Computers working on it</th>
 					<th>Teams</th>
@@ -38,6 +39,12 @@
 							class="pill"
 						><i />archived</span>
 					</td>
+					<td data-test="project-type-cell">
+						<span
+							class="pill"
+							data-test="project-type-badge"
+						>{{ getProjectTypeOption(p.project_type).badge }}</span>
+					</td>
 					<td class="pr-desc muted">
 						{{ brief(p.description) || '–' }}
 					</td>
@@ -54,12 +61,12 @@
 					</td>
 					<td>
 						<span
-							v-for="tm in teamsFor(p.id)"
+							v-for="tm in teamsFor(p)"
 							:key="tm"
 							class="pill info"
 						>{{ tm }}</span>
 						<span
-							v-if="!teamsFor(p.id).length"
+							v-if="!teamsFor(p).length"
 							class="muted"
 						>–</span>
 					</td>
@@ -91,6 +98,7 @@
 import {computed, reactive, watch} from 'vue'
 import {useRouter} from 'vue-router'
 import {fleetView, vkGet} from '@/fleet/api'
+import {getProjectTypeOption} from '@/constants/projectTypes'
 
 const props = defineProps<{projects: any[]}>()
 const router = useRouter()
@@ -103,11 +111,17 @@ const open = (p: any) => router.push({name: 'project.index', params: {projectId:
 
 const teams = reactive<Record<number, string[]>>({})
 const computers = reactive<Record<number, string[]>>({})
-const teamsFor = (id: number) => teams[id] || []
+const teamsFor = (p: any): string[] => {
+	if (Array.isArray(p?.teams)) {
+		return p.teams.map((x: any) => (typeof x === 'string' ? x : x?.name)).filter(Boolean)
+	}
+	return teams[p?.id] || []
+}
 const computersFor = (id: number) => computers[id] || []
 
-async function loadTeams(ids: number[]) {
-	await Promise.all(ids.filter(id => id > 0 && !(id in teams)).map(async id => {
+async function loadTeams(projects: any[]) {
+	const ids = (projects || []).filter((p: any) => p?.id > 0 && !Array.isArray(p.teams)).map((p: any) => p.id)
+	await Promise.all(ids.filter((id: number) => !(id in teams)).map(async (id: number) => {
 		teams[id] = []
 		try {
 			const t = await vkGet<any[]>(`/projects/${id}/teams`)
@@ -138,7 +152,7 @@ async function loadComputers() {
 	}
 }
 
-watch(() => props.projects.map((p: any) => p.id).join(','), () => loadTeams(props.projects.map((p: any) => p.id)), {immediate: true})
+watch(() => props.projects.map((p: any) => `${p.id}:${Array.isArray(p.teams) ? 'b' : 'f'}`).join(','), () => loadTeams(props.projects), {immediate: true})
 loadComputers()
 </script>
 
