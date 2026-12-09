@@ -12,7 +12,7 @@
 		<component
 			:is="loadedView"
 			v-if="activeTier !== 'flat' && loadedView"
-			@navigate="route => emit('navigate', route)"
+			@navigate="onNavigate"
 			@exit="onExit3D"
 		/>
 		<slot v-else />
@@ -58,6 +58,10 @@ const effectiveReducedMotion = computed(() => {
 async function load3DView(): Promise<Component> {
 	const raw = props.loadView ? await props.loadView() : await import('./Fleet3DView.vue')
 	return (raw && typeof raw === 'object' && 'default' in raw ? raw.default : raw) as Component
+}
+
+function onNavigate(route: string): void {
+	emit('navigate', route)
 }
 
 function onTierUpdate(tier: RenderTier): void {

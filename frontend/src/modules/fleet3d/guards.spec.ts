@@ -13,16 +13,16 @@ describe('Fleet HQ 3D runtime guards (#1873)', () => {
 		expect(g1.shouldRenderFrame(1000)).toBe(false)
 		g1.dispose()
 
-		let listener: ((ev: {matches: boolean}) => void) | null = null
+		const listeners: Array<(ev: {matches: boolean}) => void> = []
 		const mql = {
 			matches: false,
-			addEventListener: (_t: 'change', cb: (ev: {matches: boolean}) => void) => { listener = cb },
+			addEventListener: (_t: 'change', cb: (ev: {matches: boolean}) => void) => { listeners.push(cb) },
 			removeEventListener: vi.fn(),
 		}
 		const bridge2 = createCubeFlowBridge({initialTier: 'full'})
 		const g2 = createRuntimeGuards(bridge2, {reducedMotionQuery: mql, documentTarget: null, now: () => 1000})
 		expect(bridge2.snapshot().tier).toBe('full')
-		listener?.({matches: true})
+		for (const cb of listeners) cb({matches: true})
 		expect(bridge2.snapshot().tier).toBe('flat')
 		expect(bridge2.getLastDegradeReason()).toBe('reduced-motion')
 		g2.dispose()
@@ -31,10 +31,10 @@ describe('Fleet HQ 3D runtime guards (#1873)', () => {
 
 	it('pauses on document.hidden and requests a frame when visible again', () => {
 		let hidden = false
-		let visCb: (() => void) | null = null
+		const visCbs: Array<() => void> = []
 		const doc = {
 			get hidden() { return hidden },
-			addEventListener: (_t: 'visibilitychange', cb: () => void) => { visCb = cb },
+			addEventListener: (_t: 'visibilitychange', cb: () => void) => { visCbs.push(cb) },
 			removeEventListener: vi.fn(),
 		}
 		const onFrame = vi.fn()
@@ -42,26 +42,26 @@ describe('Fleet HQ 3D runtime guards (#1873)', () => {
 		const guards = createRuntimeGuards(bridge, {reducedMotionQuery: {matches: false}, documentTarget: doc, now: () => 1000})
 		expect(guards.shouldRenderFrame(1500)).toBe(true)
 		hidden = true
-		visCb?.()
+		for (const cb of visCbs) cb()
 		expect(guards.isHidden()).toBe(true)
 		expect(guards.shouldRenderFrame(1500, true)).toBe(false)
 		hidden = false
-		visCb?.()
+		for (const cb of visCbs) cb()
 		expect(guards.shouldRenderFrame(1500)).toBe(true)
 		expect(onFrame).toHaveBeenCalled()
 		guards.dispose()
 	})
 
 	it('drops to flat on webglcontextlost and calls preventDefault', () => {
-		let lostCb: ((ev: {preventDefault?: () => void}) => void) | null = null
+		const lostCbs: Array<(ev: {preventDefault?: () => void}) => void> = []
 		const canvas = {
-			addEventListener: (_t: 'webglcontextlost', cb: (ev: {preventDefault?: () => void}) => void) => { lostCb = cb },
+			addEventListener: (_t: 'webglcontextlost', cb: (ev: {preventDefault?: () => void}) => void) => { lostCbs.push(cb) },
 			removeEventListener: vi.fn(),
 		}
 		const bridge = createCubeFlowBridge({initialTier: 'full'})
 		const guards = createRuntimeGuards(bridge, {reducedMotionQuery: {matches: false}, documentTarget: null, canvasTarget: canvas, now: () => 1000})
 		const preventDefault = vi.fn()
-		lostCb?.({preventDefault})
+		for (const cb of lostCbs) cb({preventDefault})
 		expect(preventDefault).toHaveBeenCalledTimes(1)
 		expect(guards.isContextLost()).toBe(true)
 		expect(bridge.snapshot().tier).toBe('flat')
