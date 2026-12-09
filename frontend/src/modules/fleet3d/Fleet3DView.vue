@@ -69,7 +69,7 @@ const faces = computed(() => props.faces)
 const statusText = computed(() => {
 	const label = faces.value.find(f => f.id === focused.value)?.label ?? ''
 	const level = current(depth.value).kind === 'top' ? 'Fleet HQ' : 'Project'
-	return `${level}: ${label}. Keys 1 to 5, arrows, Enter to open, Esc to go back, Ctrl or Cmd+Z to undo.`
+	return `${level}: ${label}. Keys 1 to 5, arrows, Enter to open, Esc to go back.`
 })
 
 let scene: CubeScene | null = null
@@ -129,7 +129,7 @@ function onKey(ev: KeyboardEvent) {
 onMounted(() => {
 	const c = canvas.value
 	if (!c) return
-	guards = createRuntimeGuards(bridge)
+	guards = createRuntimeGuards(bridge, {now: () => performance.now()})
 	if (guards.isReducedMotion()) return // the guard has already degraded to flat and emitted exit
 	try {
 		scene = createCubeScene({
