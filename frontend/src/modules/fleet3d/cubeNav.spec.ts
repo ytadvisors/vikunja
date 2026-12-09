@@ -23,15 +23,22 @@ describe('cube orientation', () => {
 })
 
 describe('spring snap', () => {
-	it('settles without overshoot when critically damped', () => {
+	it('snaps springy: one overshoot of 3-10%, no second above 1%, settled by step 120', () => {
 		let s = {x: 0, v: 0}
-		let max = 0
+		const xs: number[] = []
 		for (let i = 0; i < 120; i++) {
 			s = stepSpring(s, 1, 1 / 60)
-			max = Math.max(max, s.x)
+			xs.push(s.x)
 		}
+		const peaks: number[] = []
+		for (let i = 1; i < xs.length - 1; i++) {
+			if (xs[i] > 1 && xs[i] > xs[i - 1] && xs[i] >= xs[i + 1]) peaks.push(xs[i])
+		}
+		expect(peaks.length).toBeGreaterThanOrEqual(1)
+		expect(peaks[0]).toBeGreaterThan(1.03)
+		expect(peaks[0]).toBeLessThan(1.10)
+		for (const p of peaks.slice(1)) expect(p).toBeLessThan(1.01)
 		expect(Math.abs(s.x - 1)).toBeLessThan(1e-3)
-		expect(max).toBeLessThan(1.01)
 	})
 })
 

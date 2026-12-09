@@ -98,7 +98,8 @@ export function nearestFace(q: Quat, faces: readonly FaceDef[]): FaceId | null {
 // Damped spring x(t) ~ A e^(-zeta omega t) cos(omega_d t), integrated semi-implicitly (stable at 60 fps).
 export interface Spring { x: number, v: number }
 
-export function stepSpring(s: Spring, target: number, dt: number, omega = 12, zeta = 1): Spring {
+// zeta 0.65: a springy snap, one ~7% overshoot then settle (Yomi 2026-12-09, #1873 20346). Reduced motion never runs the spring.
+export function stepSpring(s: Spring, target: number, dt: number, omega = 12, zeta = 0.65): Spring {
 	const a = -2 * zeta * omega * s.v - omega * omega * (s.x - target)
 	const v = s.v + a * dt
 	return {x: s.x + v * dt, v}
