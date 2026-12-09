@@ -48,6 +48,10 @@ type Project struct {
 	Identifier string `xorm:"varchar(10) null" json:"identifier" valid:"runelength(0|10)" minLength:"0" maxLength:"10" doc:"The unique project short identifier. Used to build task identifiers (e.g. PROJ-123)."`
 	// The hex color of this project
 	HexColor string `xorm:"varchar(6) null" json:"hex_color" valid:"hexcolor" maxLength:"7" doc:"The hex color of this project, without the leading #."`
+	// The classification of this project: task, customer, or job_c2c.
+	ProjectType ProjectType `xorm:"varchar(32) not null default 'task'" json:"project_type" doc:"The project type: task, customer, or job_c2c. Defaults to task when omitted."`
+	// Batched summary of readable teams attached to this project.
+	Teams []ProjectTeamSummary `xorm:"-" json:"teams" readOnly:"true" doc:"Summary of teams associated with this project."`
 
 	OwnerID         int64    `xorm:"bigint INDEX not null" json:"-"`
 	ParentProjectID *int64   `xorm:"bigint INDEX null" json:"parent_project_id" doc:"The id of the parent project, or 0 for a top-level project. Always present in responses. Omit it on a write to leave the parent unchanged; sending an explicit 0 detaches the project to the top level and requires admin permission."`
@@ -147,6 +151,9 @@ func noParentProjectID() *int64 {
 func (p *Project) AfterLoad() {
 	if p.ParentProjectID == nil {
 		p.ParentProjectID = noParentProjectID()
+	}
+	if p.ProjectType == "" {
+		p.ProjectType = ProjectTypeTask
 	}
 }
 
@@ -492,6 +499,18 @@ func (p *Project) ReadOne(s *xorm.Session, a web.Auth) (err error) {
 		p.Subscription = &subs.Subscription
 	}
 
+	if p.ProjectType == "" {
+		p.ProjectType = ProjectTypeTask
+	}
+	p.Teams = []ProjectTeamSummary{}
+	if !isFilter && p.ID > 0 {
+		if teamsMap, terr := loadProjectTeamsMap(s, []int64{p.ID}, a); terr != nil {
+			return terr
+		} else if ts, ok := teamsMap[p.ID]; ok {
+			p.Teams = ts
+		}
+	}
+
 	p.Views, err = getViewsForProject(s, p.ID)
 	return
 }
@@ -808,12 +827,25 @@ func addProjectDetails(s *xorm.Session, projects []*Project, a web.Auth) (err er
 		viewMap[v.ProjectID] = append(viewMap[v.ProjectID], v)
 	}
 
+	teamsMap, err := loadProjectTeamsMap(s, projectIDs, a)
+	if err != nil {
+		return err
+	}
+
 	for _, p := range projects {
 		if o, exists := owners[p.OwnerID]; exists {
 			p.Owner = o
 		}
 		if p.BackgroundFileID != 0 {
 			p.BackgroundInformation = &ProjectBackgroundType{Type: ProjectBackgroundUpload}
+		}
+		if p.ProjectType == "" {
+			p.ProjectType = ProjectTypeTask
+		}
+		if ts, has := teamsMap[p.ID]; has {
+			p.Teams = ts
+		} else {
+			p.Teams = []ProjectTeamSummary{}
 		}
 
 		// Don't override the favorite state if it was already set from before (favorite saved filters do this)
@@ -1022,6 +1054,12 @@ func CreateProject(s *xorm.Session, project *Project, auth web.Auth, createBackl
 		return
 	}
 
+	pt, err := NormalizeProjectType(project.ProjectType)
+	if err != nil {
+		return err
+	}
+	project.ProjectType = pt
+	project.Teams = []ProjectTeamSummary{}
 	project.HexColor = utils.NormalizeHex(project.HexColor)
 
 	if project.ParentProjectID == nil {
@@ -1248,6 +1286,14 @@ func UpdateProject(s *xorm.Session, project *Project, auth web.Auth, updateProje
 	}
 	if project.Description != "" {
 		colsToUpdate = append(colsToUpdate, "description")
+	}
+	if project.ProjectType != "" {
+		pt, err := NormalizeProjectType(project.ProjectType)
+		if err != nil {
+			return err
+		}
+		project.ProjectType = pt
+		colsToUpdate = append(colsToUpdate, "project_type")
 	}
 
 	if updateProjectBackground {
