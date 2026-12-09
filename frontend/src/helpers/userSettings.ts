@@ -83,7 +83,7 @@ export function defaultFrontendSettings(): FrontendSettings {
 		always_show_bucket_task_count: false,
 		show_last_viewed: true,
 		sidebar_width: null,
-		comment_sort_order: 'asc',
+		comment_sort_order: 'desc',
 		desktop_quick_entry_shortcut: 'CmdOrCtrl+Shift+A',
 		default_due_time: undefined,
 		time_tracking_default_start: '09:00',
