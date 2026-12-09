@@ -264,7 +264,7 @@ const authStore = useAuthStore()
 const updateFrontendSettings = useUpdateFrontendSettingsMutation()
 
 const localSortOrder = ref<'asc' | 'desc' | null>(null)
-const commentSortOrder = computed(() => localSortOrder.value ?? authStore.settings.frontend_settings.comment_sort_order ?? 'asc')
+const commentSortOrder = computed(() => localSortOrder.value ?? authStore.settings.frontend_settings.comment_sort_order ?? 'desc')
 
 const currentPage = ref(1)
 const commentQuery = useQuery(computed(() => ({
