@@ -48,7 +48,15 @@ export interface CubeSceneOptions {
 	onFrame?: (frameMs: number) => void
 }
 
+// A drawable layer added to the cube scene (e.g. jerome-gemini's flowLayer.ts).
+export interface SceneLayer {
+	update(): void
+	dispose(): void
+}
+
 export interface CubeScene {
+	// Adds a layer; it is updated before every drawn frame and disposed with the scene.
+	addLayer(make: (scene: Scene) => SceneLayer): void
 	focus(face: FaceId): void
 	resize(width: number, height: number): void
 	requestFrame(): void
@@ -74,6 +82,7 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 	const geometry = new BoxGeometry(2, 2, 2)
 	const cube = new Mesh(geometry, materials)
 	scene.add(cube)
+	const layers: SceneLayer[] = []
 
 	let q: Quat = FACE_ORIENTATION.work
 	let focused: FaceId = 'work'
@@ -96,6 +105,7 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 			}
 		}
 		apply()
+		for (const l of layers) l.update()
 		renderer.render(scene, camera)
 		onFrame?.(performance.now() - t0)
 		if (anim) requestFrame()
@@ -177,6 +187,8 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 		canvas.removeEventListener('pointermove', onMove)
 		canvas.removeEventListener('pointerup', onUp)
 		canvas.removeEventListener('dblclick', onDouble)
+		for (const l of layers) l.dispose()
+		layers.length = 0
 		geometry.dispose()
 		for (const m of materials) {
 			m.map?.dispose()
@@ -191,6 +203,11 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 		resize,
 		requestFrame,
 		dispose,
+		addLayer(make) {
+			if (disposed) return
+			layers.push(make(scene))
+			requestFrame()
+		},
 		get focused() {
 			return focused
 		},
