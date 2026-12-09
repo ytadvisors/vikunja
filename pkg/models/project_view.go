@@ -458,45 +458,41 @@ func createProjectView(s *xorm.Session, p *ProjectView, a web.Auth, createBacklo
 }
 
 func createDefaultKanbanBuckets(s *xorm.Session, a web.Auth, p *ProjectView, addExistingTasksToView bool) (err error) {
-	backlog := &Bucket{
-		ProjectViewID: p.ID,
-		Title:         "To-Do",
-		Position:      100,
-	}
-	err = backlog.Create(s, a)
-	if err != nil {
-		return
-	}
-
-	doing := &Bucket{
-		ProjectViewID: p.ID,
-		Title:         "Doing",
-		Position:      200,
-	}
-	err = doing.Create(s, a)
-	if err != nil {
-		return
+	projectType := ProjectTypeTask
+	if p.ProjectID > 0 {
+		if proj, perr := GetProjectSimpleByID(s, p.ProjectID); perr == nil && proj != nil {
+			if pt, nerr := NormalizeProjectType(proj.ProjectType); nerr == nil {
+				projectType = pt
+			}
+		}
 	}
 
-	done := &Bucket{
-		ProjectViewID: p.ID,
-		Title:         "Done",
-		Position:      300,
-	}
-	err = done.Create(s, a)
-	if err != nil {
-		return
+	titles := DefaultKanbanBucketTitles(projectType)
+	var firstBucketID, lastBucketID int64
+	for i, title := range titles {
+		b := &Bucket{
+			ProjectViewID: p.ID,
+			Title:         title,
+			Position:      float64((i + 1) * 100),
+		}
+		if err = b.Create(s, a); err != nil {
+			return
+		}
+		if i == 0 {
+			firstBucketID = b.ID
+		}
+		lastBucketID = b.ID
 	}
 
-	p.DefaultBucketID = backlog.ID
-	p.DoneBucketID = done.ID
+	p.DefaultBucketID = firstBucketID
+	p.DoneBucketID = lastBucketID
 	_, err = s.ID(p.ID).Cols("default_bucket_id", "done_bucket_id").Update(p)
 	if err != nil {
 		return
 	}
 
 	if addExistingTasksToView {
-		_, err = addTasksToView(s, p, backlog.ID)
+		_, err = addTasksToView(s, p, firstBucketID)
 		if err != nil {
 			return
 		}

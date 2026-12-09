@@ -52,20 +52,17 @@ func TestProjectView_Update(t *testing.T) {
 		buckets := []*Bucket{}
 		err = s2.Where("project_view_id = ?", view.ID).OrderBy("position asc").Find(&buckets)
 		require.NoError(t, err)
-		require.Len(t, buckets, 3)
-
-		assert.Equal(t, "To-Do", buckets[0].Title)
-		assert.Equal(t, "Doing", buckets[1].Title)
-		assert.Equal(t, "Done", buckets[2].Title)
+		require.Len(t, buckets, 6)
+		assert.Equal(t, DefaultKanbanBucketTitles(ProjectTypeTask), []string{buckets[0].Title, buckets[1].Title, buckets[2].Title, buckets[3].Title, buckets[4].Title, buckets[5].Title})
 
 		assert.Equal(t, buckets[0].ID, view.DefaultBucketID)
-		assert.Equal(t, buckets[2].ID, view.DoneBucketID)
+		assert.Equal(t, buckets[5].ID, view.DoneBucketID)
 		db.AssertExists(t, "project_views", map[string]interface{}{
 			"id":                        1,
 			"view_kind":                 ProjectViewKindKanban,
 			"bucket_configuration_mode": BucketConfigurationModeManual,
 			"default_bucket_id":         buckets[0].ID,
-			"done_bucket_id":            buckets[2].ID,
+			"done_bucket_id":            buckets[5].ID,
 		}, false)
 
 		taskCount, err := s2.Where("project_id = ?", view.ProjectID).Count(&Task{})
@@ -582,9 +579,9 @@ func TestProjectView_Create(t *testing.T) {
 		buckets := []*Bucket{}
 		err = s2.Where("project_view_id = ?", view.ID).OrderBy("position asc").Find(&buckets)
 		require.NoError(t, err)
-		require.Len(t, buckets, 3)
+		require.Len(t, buckets, 6)
 		assert.Equal(t, buckets[0].ID, view.DefaultBucketID)
-		assert.Equal(t, buckets[2].ID, view.DoneBucketID)
+		assert.Equal(t, buckets[5].ID, view.DoneBucketID)
 	})
 
 	t.Run("bucket ids of another view are discarded", func(t *testing.T) {

@@ -154,26 +154,20 @@ func TestProject_CreateOrUpdate(t *testing.T) {
 			_, err = s.Where("project_id = ? AND view_kind = ?", project.ID, ProjectViewKindKanban).Get(kanbanView)
 			require.NoError(t, err)
 
-			// Check that three buckets were created
+			// Check that six default task buckets were created
 			var bucketCount int64
 			bucketCount, err = s.Where("project_view_id = ?", kanbanView.ID).Count(&Bucket{})
 			require.NoError(t, err)
-			assert.Equal(t, int64(3), bucketCount, "Should have created three buckets")
+			assert.Equal(t, int64(6), bucketCount, "Should have created six default task buckets")
 
-			// Check that the buckets are named correctly
 			var buckets []*Bucket
 			err = s.Where("project_view_id = ?", kanbanView.ID).OrderBy("position ASC").Find(&buckets)
 			require.NoError(t, err)
-			require.Len(t, buckets, 3, "Should have three buckets")
-			assert.Equal(t, "To-Do", buckets[0].Title)
-			assert.Equal(t, "Doing", buckets[1].Title)
-			assert.Equal(t, "Done", buckets[2].Title)
+			require.Len(t, buckets, 6)
+			assert.Equal(t, DefaultKanbanBucketTitles(ProjectTypeTask), []string{buckets[0].Title, buckets[1].Title, buckets[2].Title, buckets[3].Title, buckets[4].Title, buckets[5].Title})
 
-			// Check that Backlog is the default bucket
-			assert.Equal(t, buckets[0].ID, kanbanView.DefaultBucketID, "To-Do should be the default bucket")
-
-			// Check that Done is the done bucket
-			assert.Equal(t, buckets[2].ID, kanbanView.DoneBucketID, "Done should be the done bucket")
+			assert.Equal(t, buckets[0].ID, kanbanView.DefaultBucketID, "Backlog should be the default bucket")
+			assert.Equal(t, buckets[5].ID, kanbanView.DoneBucketID, "Done should be the done bucket")
 		})
 		t.Run("nonexistent parent", func(t *testing.T) {
 			db.LoadAndAssertFixtures(t)
