@@ -3,6 +3,7 @@ import {describe, expect, it, vi} from 'vitest'
 vi.mock('@/i18n', () => ({
 	i18n: {global: {t: (k: string) => k}},
 	checkBrowserLanguage: () => 'en',
+	getBrowserLanguage: () => 'en',
 	DEFAULT_LOCALE: 'en',
 	isSupportedLocale: () => true,
 }))

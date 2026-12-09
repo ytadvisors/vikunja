@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('@/i18n', () => ({i18n: {global: {t: (k: string) => k}}}))
+vi.mock('@/components/input/Reactions.vue', () => ({default: {name: 'Reactions', render: () => null}}))
 vi.mock('vue-i18n', async importOriginal => ({...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({t: (k: string) => k})}))
 vi.mock('@tanstack/vue-query', async importOriginal => ({
 	...await importOriginal<typeof import('@tanstack/vue-query')>(),
