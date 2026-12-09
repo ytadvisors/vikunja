@@ -43,3 +43,51 @@ export interface Fleet3DActions {
 	move(card: number, column: string): void
 	undo(): void
 }
+
+// CubeFlowBridge (#1873, fields from jerome-gemini 20273). The flow field is a visual hint only:
+// whether a drop is valid is decided by the existing API rules, never by the field.
+export type RenderTier = 'full' | 'cube-only' | 'flat'
+
+export type DegradeReason = 'none' | 'user-off' | 'reduced-motion' | 'context-lost' | 'slow-frame' | 'hidden'
+
+// Normalized 0..1; at most MAX_FLOW_COLUMNS per face.
+export interface FlowColumnMetric {
+	columnId: string
+	xNorm: number
+	throughput: number
+	stalledRatio: number
+}
+
+// Face UV 0..1; the shader keeps at most MAX_DRAG_IMPULSES with exponential decay.
+export interface DragWakeImpulse {
+	x: number
+	y: number
+	vx: number
+	vy: number
+	kind: 'attract' | 'repel'
+	strength: number
+	timestampMs: number
+}
+
+export const MAX_FLOW_COLUMNS = 8
+export const MAX_DRAG_IMPULSES = 8
+
+export interface FlowUniformSnapshot {
+	activeFace: FaceId
+	tier: RenderTier
+	columns: readonly FlowColumnMetric[]
+	impulses: readonly DragWakeImpulse[]
+	timeMs: number
+}
+
+// Cube (jerome-claude) <-> flow field and guards (jerome-gemini).
+export interface CubeFlowBridge {
+	// Cube -> flow: current uniforms, called only when a frame is rendered (render on demand).
+	snapshot(): FlowUniformSnapshot
+	// Cube -> flow: a drag adds a wake impulse.
+	pushImpulse(impulse: DragWakeImpulse): void
+	// Guards -> cube: drop to a lower tier; 'flat' hands over to the 2D page.
+	degrade(tier: RenderTier, reason: DegradeReason): void
+	// Guards -> cube: ask for one frame (render on demand).
+	requestFrame(): void
+}
