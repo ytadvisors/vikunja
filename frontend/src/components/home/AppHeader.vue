@@ -34,6 +34,20 @@
 				<Icon icon="circle-info" />
 			</BaseButton>
 
+			<BaseButton
+				v-if="canWriteCurrentProject && currentProject.id > 0"
+				:to="{ name: 'project.settings.share', params: { projectId: currentProject.id } }"
+				class="project-title-button project-share-button"
+				data-test="header-share-button"
+				:aria-label="$t('project.share.header')"
+			>
+				<Icon
+					icon="share-alt"
+					class="icon"
+				/>
+				<span class="project-share-label">{{ $t('project.share.share') }}</span>
+			</BaseButton>
+
 			<ProjectSettingsDropdown
 				v-if="canWriteCurrentProject && currentProject.id !== -1"
 				class="project-title-dropdown"
@@ -279,6 +293,18 @@ $user-dropdown-width-mobile: 5rem;
 	justify-content: center;
 	font-size: var(--navbar-icon-size);
 	color: var(--grey-400);
+}
+
+.project-share-button {
+	gap: 0.35rem;
+	padding-inline: 0.65rem;
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--primary);
+}
+
+.project-share-label {
+	white-space: nowrap;
 }
 
 .navbar-end {

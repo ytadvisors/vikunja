@@ -15,7 +15,8 @@ import type {
 	ProjectWritable,
 } from '@/client/generated'
 import {queryClient} from '@/client/queryClient'
-import {PERMISSIONS} from '@/constants/permissions'
+import {PERMISSIONS, type Permission} from '@/constants/permissions'
+import {PROJECT_TYPES, normalizeProjectType, type ProjectType} from '@/constants/projectTypes'
 import {colorFromHex} from '@/helpers/color/colorFromHex'
 import {i18n} from '@/i18n'
 
@@ -46,6 +47,8 @@ export type ProjectResponse = Omit<Project,
 	is_favorite: boolean
 	parent_project_id: number
 	position: number
+	project_type: ProjectType
+	teams?: Array<{id: number, name: string, permission?: Permission}>
 	views: ProjectView[]
 }
 
@@ -64,7 +67,9 @@ type ProjectDraft = Required<Pick<ProjectWritable,
 	'is_favorite' |
 	'parent_project_id' |
 	'position'
->>
+>> & {
+	project_type: ProjectType
+}
 
 type UpdateProjectInput = ProjectDraft & {id: number}
 
@@ -81,7 +86,7 @@ export const projectKeys = {
 	count: (id: number) => ['projects', 'detail', id, 'count'] as const,
 }
 
-export function createProjectDraft(project: Partial<ProjectWritable> = {}): ProjectDraft {
+export function createProjectDraft(project: Partial<ProjectWritable & {project_type?: ProjectType}> = {}): ProjectDraft {
 	return {
 		title: '',
 		description: '',
@@ -92,6 +97,7 @@ export function createProjectDraft(project: Partial<ProjectWritable> = {}): Proj
 		parent_project_id: 0,
 		position: 0,
 		...project,
+		project_type: normalizeProjectType(project.project_type ?? PROJECT_TYPES.TASK),
 	}
 }
 
@@ -113,6 +119,8 @@ export function normalizeProject(project: Project): ProjectResponse {
 		is_favorite: project.is_favorite ?? false,
 		parent_project_id: project.parent_project_id ?? 0,
 		position: project.position ?? 0,
+		project_type: normalizeProjectType((project as {project_type?: unknown}).project_type),
+		...(Array.isArray((project as {teams?: unknown}).teams) ? {teams: (project as {teams: Array<{id: number, name: string, permission?: Permission}>}).teams} : {}),
 		views: [...(project.views ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
 	}
 }
@@ -231,7 +239,7 @@ export function isSavedFilterProject(project: Pick<Project, 'id'> | null | undef
 	return getSavedFilterIdFromProjectId(project?.id ?? 0) > 0
 }
 
-function projectBody(project: ProjectWritable): ProjectWritable {
+function projectBody(project: ProjectWritable & {project_type?: ProjectType}): ProjectWritable & {project_type?: ProjectType} {
 	return {
 		title: project.title,
 		description: project.description,
@@ -243,6 +251,7 @@ function projectBody(project: ProjectWritable): ProjectWritable {
 		is_favorite: project.is_favorite,
 		parent_project_id: project.parent_project_id,
 		position: project.position,
+		...(project.project_type ? {project_type: normalizeProjectType(project.project_type)} : {}),
 	}
 }
 
