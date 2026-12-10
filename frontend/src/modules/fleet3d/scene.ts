@@ -52,6 +52,11 @@ export interface CubeSceneOptions {
 	// Called at the start of each drawn frame with the rAF time; return true to keep drawing
 	// (e.g. the flow field is alive). Without it the scene draws only while something moves.
 	onTick?: (nowMs: number) => boolean
+	// Optional 3D card drag hooks on the focused face (#1902 / #1873 PR 2).
+	pickCardAt?: (face: FaceId, u: number, v: number) => number | null
+	onCardDragMove?: (face: FaceId, u: number, v: number, vx: number, vy: number, nowMs: number) => void
+	onCardDragDrop?: (face: FaceId, u: number, v: number, nowMs: number) => void
+	onCardDragCancel?: () => void
 }
 
 // A drawable layer added to the cube scene (e.g. jerome-gemini's flowLayer.ts).
@@ -62,7 +67,7 @@ export interface SceneLayer {
 
 export interface CubeScene {
 	// Adds a layer; it is updated before every drawn frame and disposed with the scene.
-	addLayer(make: (scene: Scene) => SceneLayer): void
+	addLayer(make: (scene: Scene, cube: Mesh) => SceneLayer): void
 	focus(face: FaceId): void
 	resize(width: number, height: number): void
 	requestFrame(): void
@@ -71,7 +76,7 @@ export interface CubeScene {
 }
 
 export function createCubeScene(opts: CubeSceneOptions): CubeScene {
-	const {canvas, faces, onEvent, onFrame, onTick} = opts
+	const {canvas, faces, onEvent, onFrame, onTick, pickCardAt, onCardDragMove, onCardDragDrop, onCardDragCancel} = opts
 	canvas.setAttribute('aria-hidden', 'true')
 	const renderer = new WebGLRenderer({canvas, antialias: true, alpha: true})
 	renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
@@ -146,13 +151,35 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 	}
 
 	let drag: {x: number, y: number, startX: number, startY: number, moved: boolean} | null = null
+	let cardDrag: {face: FaceId, u: number, v: number} | null = null
 
 	function onDown(e: PointerEvent) {
 		canvas.setPointerCapture(e.pointerId)
 		anim = null
+		const hit = pickCardAt ? rayAt(e.clientX, e.clientY) : null
+		if (hit && hit.face === focused && pickCardAt && pickCardAt(hit.face, hit.u, hit.v) !== null) {
+			cardDrag = {face: hit.face, u: hit.u, v: hit.v}
+			requestFrame()
+			return
+		}
 		drag = {x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false}
 	}
 	function onMove(e: PointerEvent) {
+		if (cardDrag) {
+			const hit = rayAt(e.clientX, e.clientY)
+			const nowMs = performance.now()
+			if (hit && hit.face === cardDrag.face) {
+				const vx = (hit.u - cardDrag.u) * 8
+				const vy = (hit.v - cardDrag.v) * 8
+				cardDrag.u = hit.u
+				cardDrag.v = hit.v
+				onCardDragMove?.(hit.face, hit.u, hit.v, vx, vy, nowMs)
+			} else {
+				onCardDragMove?.(cardDrag.face, -1, -1, 0, 0, nowMs)
+			}
+			requestFrame()
+			return
+		}
 		if (!drag) return
 		if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > CLICK_SLOP_PX) drag.moved = true
 		if (!drag.moved) return
@@ -162,6 +189,15 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 		requestFrame()
 	}
 	function onUp(e: PointerEvent) {
+		if (cardDrag) {
+			const active = cardDrag
+			cardDrag = null
+			const hit = rayAt(e.clientX, e.clientY)
+			if (hit && hit.face === active.face) onCardDragDrop?.(hit.face, hit.u, hit.v, performance.now())
+			else onCardDragCancel?.()
+			requestFrame()
+			return
+		}
 		if (!drag) return
 		const wasDrag = drag.moved
 		drag = null
@@ -173,6 +209,14 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 		const hit = rayAt(e.clientX, e.clientY)
 		if (hit) snapTo(hit.face)
 	}
+	function onCancel() {
+		if (cardDrag) {
+			cardDrag = null
+			onCardDragCancel?.()
+			requestFrame()
+		}
+		drag = null
+	}
 	function onDouble(e: MouseEvent) {
 		const hit = rayAt(e.clientX, e.clientY)
 		const def = hit && byId.get(hit.face)
@@ -182,6 +226,7 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 	canvas.addEventListener('pointerdown', onDown)
 	canvas.addEventListener('pointermove', onMove)
 	canvas.addEventListener('pointerup', onUp)
+	canvas.addEventListener('pointercancel', onCancel)
 	canvas.addEventListener('dblclick', onDouble)
 
 	function resize(width: number, height: number) {
@@ -196,6 +241,7 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 		canvas.removeEventListener('pointerdown', onDown)
 		canvas.removeEventListener('pointermove', onMove)
 		canvas.removeEventListener('pointerup', onUp)
+		canvas.removeEventListener('pointercancel', onCancel)
 		canvas.removeEventListener('dblclick', onDouble)
 		for (const l of layers) l.dispose()
 		layers.length = 0
@@ -215,7 +261,7 @@ export function createCubeScene(opts: CubeSceneOptions): CubeScene {
 		dispose,
 		addLayer(make) {
 			if (disposed) return
-			layers.push(make(scene))
+			layers.push(make(scene, cube))
 			requestFrame()
 		},
 		get focused() {
