@@ -6,6 +6,7 @@
 				<p class="sub">Give the fleet work, and see its computers, missions and recommendations.</p>
 			</div>
 		</header>
+		<Fleet3DHost @navigate="r => router.push(r)">
 		<section class="ask">
 			<div class="ask-icon" aria-hidden="true">
 				<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="22" fill="#fff" stroke="#e9e9e7" /><path d="M14 30a10 10 0 0 1 20 0" fill="none" stroke="#37352f" stroke-width="2.5" stroke-linecap="round" /><path d="M24 30l6-8" stroke="#e16b16" stroke-width="3" stroke-linecap="round" /><circle cx="24" cy="30" r="2.6" fill="#37352f" /></svg>
@@ -121,6 +122,7 @@
 				</tbody>
 			</table>
 		</section>
+		</Fleet3DHost>
 	</div>
 </template>
 
@@ -129,6 +131,7 @@ import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
 import {ago, fleetView, giveTask, isMission, listTasks, onFleetChange, stationProjects, vkGet, type FleetView} from '@/fleet/api'
 import {useTitle} from '@/composables/useTitle'
+import Fleet3DHost from '@/modules/fleet3d/Fleet3DHost.vue'
 // A computer opens its own details: Devices with that computer's panel open (Yomi 2026-11-18)
 const deviceLink = (c: any) => ({name: 'fleet.devices', query: {device: c.address || c.name}})
 
